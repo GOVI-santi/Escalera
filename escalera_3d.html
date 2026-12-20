@@ -1,0 +1,1281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visor 3D — Propuestas Escalera A y B</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Top HUD */
+    .hud-top {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      pointer-events: none;
+    }
+
+    .panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35);
+      pointer-events: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+    }
+
+    .brand p {
+      font-size: 0.76rem;
+      color: #94a3b8;
+    }
+
+    .proposal-switch {
+      display: flex;
+      gap: 6px;
+      background: rgba(30, 41, 59, 0.9);
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .btn {
+      border: none;
+      background: transparent;
+      color: #cbd5e1;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+    }
+
+    .btn.active {
+      background: #f59e0b;
+      color: #0f172a;
+      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.76rem;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+    }
+
+    .btn-sm.active {
+      background: #38bdf8;
+      color: #0f172a;
+      border-color: #38bdf8;
+    }
+
+    /* Left Sidebar Controls */
+    .hud-left {
+      position: fixed;
+      top: 84px;
+      left: 16px;
+      z-index: 10;
+      width: 270px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    .camera-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .toggle-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: #e2e8f0;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .toggle-item input {
+      accent-color: #f59e0b;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+
+    .select-input {
+      width: 100%;
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      border-radius: 7px;
+      padding: 6px 8px;
+      font-size: 0.8rem;
+      outline: none;
+    }
+
+    /* Info Card */
+    .hud-bottom-right {
+      position: fixed;
+      bottom: 16px;
+      right: 16px;
+      z-index: 10;
+      max-width: 340px;
+      pointer-events: none;
+    }
+
+    .info-badge {
+      display: inline-block;
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 6px;
+    }
+
+    .badge-ok {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+
+    .badge-warn {
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .info-text {
+      font-size: 0.79rem;
+      line-height: 1.45;
+      color: #cbd5e1;
+    }
+
+    .controls-hint {
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      z-index: 10;
+      font-size: 0.74rem;
+      color: #94a3b8;
+      pointer-events: none;
+    }
+
+    /* 3D Floating Dimension Labels */
+    .label-3d {
+      position: fixed;
+      z-index: 5;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      border: 1px solid rgba(248, 250, 252, 0.25);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+    }
+
+    .label-3d.warn {
+      background: rgba(185, 28, 28, 0.94);
+      border-color: #fca5a5;
+      color: #ffffff;
+    }
+
+    @media (max-width: 720px) {
+      .hud-left {
+        width: 220px;
+      }
+      .hud-bottom-right {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="labels-layer"></div>
+
+  <!-- Top Bar -->
+  <div class="hud-top">
+    <div class="panel brand">
+      <div>
+        <h1>Proyecto Escalera — Visor 3D</h1>
+        <p>Modelo paramétrico según planos A y B (unidades en metros)</p>
+      </div>
+    </div>
+
+    <div class="panel proposal-switch">
+      <button class="btn active" id="btn-prop-a" onclick="setProposal('A')">Propuesta A</button>
+      <button class="btn" id="btn-prop-b" onclick="setProposal('B')">Propuesta B</button>
+    </div>
+  </div>
+
+  <!-- Left Controls -->
+  <div class="hud-left">
+    <div class="panel">
+      <div class="section-title">Forma de Escalera</div>
+      <div class="proposal-switch" style="width: 100%;">
+        <button class="btn active" id="btn-shape-round" style="flex:1;" onclick="setStairShape('round')">Redonda</button>
+        <button class="btn" id="btn-shape-square" style="flex:1;" onclick="setStairShape('square')">Cuadrada</button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title">Vistas de Cámara</div>
+      <div class="camera-grid">
+        <button class="btn btn-sm active" data-cam="iso" onclick="setCamera('iso', this)">3D General</button>
+        <button class="btn btn-sm" data-cam="section" onclick="setCamera('section', this)">Sección</button>
+        <button class="btn btn-sm" data-cam="planLow" onclick="setCamera('planLow', this)">Planta Baja</button>
+        <button class="btn btn-sm" data-cam="planHigh" onclick="setCamera('planHigh', this)">Planta Alta</button>
+        <button class="btn btn-sm" data-cam="headroom" onclick="setCamera('headroom', this)" style="grid-column: span 2;">
+          Zoom Cabezada / Desembarco
+        </button>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title">Capas y Referencias</div>
+      <div class="toggle-list">
+        <label class="toggle-item">
+          <span>Paredes transparentes</span>
+          <input type="checkbox" id="chk-xray" checked onchange="updateVisibility()" />
+        </label>
+        <label class="toggle-item">
+          <span>Cubierta inclinada</span>
+          <input type="checkbox" id="chk-roof" checked onchange="updateVisibility()" />
+        </label>
+        <label class="toggle-item">
+          <span>Cotas y medidas</span>
+          <input type="checkbox" id="chk-dims" checked onchange="updateVisibility()" />
+        </label>
+        <label class="toggle-item">
+          <span>Figura humana (1,75 m)</span>
+          <input type="checkbox" id="chk-human" checked onchange="updateVisibility()" />
+        </label>
+        <label class="toggle-item">
+          <span>Balaustrada desembarco</span>
+          <input type="checkbox" id="chk-landing-rail" checked onchange="updateVisibility()" />
+        </label>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="section-title">Acabado Escalera</div>
+      <select class="select-input" id="sel-style" onchange="updateStairStyle()">
+        <option value="iron-oak">Hierro negro + Peldaños roble</option>
+        <option value="white-oak">Blanco + Peldaños roble claro</option>
+        <option value="steel-dark">Acero gris + Peldaños nogal</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Info Box -->
+  <div class="hud-bottom-right">
+    <div class="panel" id="proposal-info">
+      <!-- Filled by JS -->
+    </div>
+  </div>
+
+  <!-- Controls Hint -->
+  <div class="panel controls-hint">
+    Click izq: Rotar · Click der: Mover · Rueda: Zoom
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================
+    // 1. ARCHITECTURAL DIMENSIONS (meters) FROM PDF PLANS
+    // =========================================================
+    // Coordinate system:
+    // X = 0 at inner face of right exterior wall; -X goes left toward living room
+    // Y = 0 at ground floor finished level; +Y goes up
+    // Z = 0 at inner face of top window wall; +Z goes down toward kitchen
+    const DIMS = {
+      floorToFloor: 3.06,
+      clearHeight: 2.65,
+      slabThickness: 0.41, // 3.06 - 2.65 (labeled 0.40 in drawing)
+      wallThickness: 0.20,
+      kitchenWidth: 2.13,
+      kitchenWallReturn: 0.44,
+      stairRoomWidth: 2.57, // 2.13 + 0.44
+      stairDistFromWindow: 1.95,
+      stairOpeningDepthEdge: 2.72,
+      stairDistFromLeftWall: 0.98,
+      stairClearanceToKitchen: 1.20,
+      upperRailingFromLeftWall: 2.47,
+      stairSize: 1.45, // 1.45 m diameter (round) or 1.45 m side (square)
+      poleRadius: 0.07,
+      numRisers: 16
+    };
+
+    const STAIR_HALF = DIMS.stairSize / 2; // 0.725 m
+    const RAILING_X = -DIMS.stairRoomWidth + DIMS.stairDistFromLeftWall; // -2.57 + 0.98 = -1.59 m
+    const STAIR_X_MIN = RAILING_X; // -1.59 m
+    const STAIR_X_MAX = STAIR_X_MIN + DIMS.stairSize; // -0.14 m (leaves 0.14 m slab strip to right wall at X=0)
+    const STAIR_Z_MIN = DIMS.stairDistFromWindow; // 1.95 m
+    const STAIR_Z_MAX = STAIR_Z_MIN + DIMS.stairSize; // 3.40 m
+    const STAIR_CENTER = new THREE.Vector3(STAIR_X_MIN + STAIR_HALF, 0, STAIR_Z_MIN + STAIR_HALF); // (-0.865, 0, 2.675)
+    const UPPER_LEFT_WALL_X = RAILING_X - DIMS.upperRailingFromLeftWall; // -1.59 - 2.47 = -4.06 m
+
+    let currentProposal = 'A';
+    let currentShape = 'round'; // 'round' | 'square'
+
+    // =========================================================
+    // 2. THREE.JS SCENE SETUP
+    // =========================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(-5.8, 4.8, 7.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.target.set(-1.3, 1.8, 2.6);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.35);
+    dirLight.position.set(-4, 9, 5);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.set(2048, 2048);
+    dirLight.shadow.camera.near = 1;
+    dirLight.shadow.camera.far = 25;
+    dirLight.shadow.camera.left = -8;
+    dirLight.shadow.camera.right = 4;
+    dirLight.shadow.camera.top = 8;
+    dirLight.shadow.camera.bottom = -4;
+    scene.add(dirLight);
+
+    const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.45);
+    fillLight.position.set(5, 4, -3);
+    scene.add(fillLight);
+
+    // Subtle ground grid
+    const grid = new THREE.GridHelper(16, 32, 0x334155, 0x1e293b);
+    grid.position.set(-2.5, -0.01, 3.0);
+    scene.add(grid);
+
+    // Groups
+    const structureGroup = new THREE.Group();
+    const wallsGroup = new THREE.Group();
+    const roofGroup = new THREE.Group();
+    const slabGroup = new THREE.Group();
+    const stairGroup = new THREE.Group();
+    const landingRailingGroup = new THREE.Group();
+    const dimsGroup = new THREE.Group();
+    const humanGroup = new THREE.Group();
+
+    scene.add(structureGroup);
+    structureGroup.add(wallsGroup, roofGroup, slabGroup);
+    scene.add(stairGroup, landingRailingGroup, dimsGroup, humanGroup);
+
+    // Materials
+    const matFloorLow = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
+    const matKitchenFloor = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.8 });
+    const matSlab = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.75 });
+    const matWallOpaque = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.9 });
+    const matWallXray = new THREE.MeshStandardMaterial({
+      color: 0xcbd5e1,
+      roughness: 0.8,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const matWardrobeOpaque = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
+    const matWardrobeXray = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.7,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
+    const matRoof = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.85,
+      transparent: true,
+      opacity: 0.28,
+      side: THREE.DoubleSide,
+      depthWrite: false
+    });
+    const matGlass = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.3,
+      roughness: 0.1
+    });
+
+    // Stair materials (updated dynamically)
+    const matPole = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.35 });
+    const matTread = new THREE.MeshStandardMaterial({ color: 0xb47b48, roughness: 0.65 });
+    const matRailing = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 });
+
+    // =========================================================
+    // 3. BUILD STATIC ARCHITECTURE (GROUND FLOOR, WALLS, ROOF)
+    // =========================================================
+    function addBox(parent, w, h, d, x, y, z, mat, castShadow = true, receiveShadow = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = castShadow;
+      mesh.receiveShadow = receiveShadow;
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function buildArchitecture() {
+      // Ground floor slab: Staircase room + Kitchen + Living edge
+      // Staircase room: X from -2.57 to 0, Z from 0 to 4.45
+      addBox(structureGroup, 2.57, 0.1, 4.45, -1.285, -0.05, 2.225, matFloorLow, false, true);
+      // Kitchen zone: X from -2.57 to 0, Z from 4.45 to 6.6
+      addBox(structureGroup, 2.57, 0.1, 2.15, -1.285, -0.05, 5.525, matKitchenFloor, false, true);
+      // Living/dining floor hint: X from -7.5 to -2.57, Z from 2.2 to 6.6
+      addBox(structureGroup, 4.93, 0.1, 4.4, -5.035, -0.05, 4.4, matFloorLow, false, true);
+
+      // Built-in wardrobe (2.50 m tall) aligned with the room opening (Z = 4.65 to 5.27)
+      // Placed in wallsGroup so it toggles transparency with the walls
+      const wardrobeMesh = addBox(wallsGroup, 2.13, 2.50, 0.62, -1.065, 1.25, 4.96, matWardrobeXray, false, false);
+      wardrobeMesh.userData.isWardrobe = true;
+
+      // Exterior Right Wall (X = 0 to +0.20, full height up to roof)
+      // Includes street exit doors on BOTH floors near the 1.20 m zone (Z = 3.35 to 4.25)
+      const wallT = DIMS.wallThickness;
+      const doorZStart = 3.35;
+      const doorZEnd = 4.25;
+      const doorW = doorZEnd - doorZStart; // 0.90 m
+      const doorZMid = (doorZStart + doorZEnd) / 2; // 3.80 m
+      const doorH = 2.10;
+
+      // Solid wall before door (Z = 0 to 3.35)
+      addBox(wallsGroup, wallT, 6.2, doorZStart, wallT / 2, 3.1, doorZStart / 2, matWallXray, false, false);
+      // Solid wall after door (Z = 4.25 to 6.60)
+      addBox(wallsGroup, wallT, 6.2, 6.6 - doorZEnd, wallT / 2, 3.1, (doorZEnd + 6.6) / 2, matWallXray, false, false);
+      // Lintel between ground door (2.10) and upper floor (3.06)
+      addBox(wallsGroup, wallT, 3.06 - doorH, doorW, wallT / 2, doorH + (3.06 - doorH) / 2, doorZMid, matWallXray, false, false);
+      // Wall above upper door (3.06 + 2.10 = 5.16 up to 6.20)
+      addBox(wallsGroup, wallT, 6.2 - (3.06 + doorH), doorW, wallT / 2, 3.06 + doorH + (6.2 - (3.06 + doorH)) / 2, doorZMid, matWallXray, false, false);
+
+      // Door frames & ajar door leaves (street exit on both floors)
+      const matDoorFrame = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
+      const matDoorLeaf = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.55, transparent: true, opacity: 0.85 });
+      [0, DIMS.floorToFloor].forEach((floorY) => {
+        // Frame jambs & header
+        addBox(structureGroup, wallT + 0.02, doorH, 0.05, wallT / 2, floorY + doorH / 2, doorZStart + 0.025, matDoorFrame);
+        addBox(structureGroup, wallT + 0.02, doorH, 0.05, wallT / 2, floorY + doorH / 2, doorZEnd - 0.025, matDoorFrame);
+        addBox(structureGroup, wallT + 0.02, 0.05, doorW, wallT / 2, floorY + doorH - 0.025, doorZMid, matDoorFrame);
+
+        const doorPivot = new THREE.Group();
+        const leafLen = doorW - 0.08;
+        const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.04, doorH - 0.05, leafLen), matDoorLeaf);
+        leaf.castShadow = true;
+
+        if (floorY === 0) {
+          // Ground floor door: hinged at top jamb (doorZStart), opens inward clockwise
+          doorPivot.position.set(0, floorY, doorZStart + 0.04);
+          doorPivot.rotation.y = -Math.PI * 0.28;
+          leaf.position.set(0, (doorH - 0.05) / 2, leafLen / 2);
+        } else {
+          // Upper floor door: hinged at bottom jamb (doorZEnd), opens inward counter-clockwise
+          doorPivot.position.set(0, floorY, doorZEnd - 0.04);
+          doorPivot.rotation.y = Math.PI * 0.28;
+          leaf.position.set(0, (doorH - 0.05) / 2, -leafLen / 2);
+        }
+
+        doorPivot.add(leaf);
+        structureGroup.add(doorPivot);
+      });
+
+      // Top Window Wall (Z = -0.20 to 0, X from -2.57 to 0)
+      // Left segment + Right segment + Window opening in middle
+      addBox(wallsGroup, 0.75, 3.06, wallT, -2.195, 1.53, -wallT / 2, matWallXray, false, false);
+      addBox(wallsGroup, 0.75, 3.06, wallT, -0.375, 1.53, -wallT / 2, matWallXray, false, false);
+      addBox(wallsGroup, 1.07, 0.9, wallT, -1.285, 0.45, -wallT / 2, matWallXray, false, false);
+      addBox(wallsGroup, 1.07, 0.66, wallT, -1.285, 2.73, -wallT / 2, matWallXray, false, false);
+      addBox(wallsGroup, 1.07, 1.5, 0.04, -1.285, 1.65, -wallT / 2, matGlass, false, false);
+
+      // Left wall of staircase room (X = -2.57 - wallT to -2.57):
+      // Stops at Z = 2.85 m so the wide exit passage (Z = 2.85 to 4.65) faces the street door (Z = 3.35 to 4.25)
+      addBox(wallsGroup, wallT, 3.06, 2.85, -2.57 - wallT / 2, 1.53, 2.85 / 2, matWallXray, false, false);
+      // Lintel above the passage opening (Y = 2.65 to 3.06, Z = 2.85 to 4.65)
+      addBox(wallsGroup, wallT, 0.41, 1.80, -2.57 - wallT / 2, 2.855, 3.75, matWallXray, false, false);
+      // Kitchen/wardrobe mocheta/return (0.44 m wide, starting after the passage at Z = 4.65)
+      addBox(wallsGroup, 0.44, 3.06, 1.95, -2.57 + 0.22, 1.53, 4.65 + 1.95 / 2, matWallXray, false, false);
+
+      // Upper floor left partition wall (at X = -4.06 m, from Y = 3.06 up to roof)
+      addBox(wallsGroup, 0.15, 2.5, 4.45, UPPER_LEFT_WALL_X, 3.06 + 1.25, 2.225, matWallXray, false, false);
+
+      // Pitched Roof (sloping up from left to right: at X=-6.5, Y=3.06; at X=0.2, Y=6.2)
+      const x1 = -6.5, y1 = 3.06;
+      const x2 = 0.2, y2 = 6.2;
+      const dx = x2 - x1;
+      const dy = y2 - y1;
+      const len = Math.hypot(dx, dy);
+      const angle = Math.atan2(dy, dx);
+      const roofMesh = new THREE.Mesh(new THREE.BoxGeometry(len, 0.18, 6.8), matRoof);
+      roofMesh.position.set((x1 + x2) / 2, (y1 + y2) / 2, 3.3);
+      roofMesh.rotation.z = angle;
+      roofGroup.add(roofMesh);
+    }
+
+    // =========================================================
+    // 4. BUILD PROPOSAL-SPECIFIC SLAB & SPIRAL STAIRCASE
+    // =========================================================
+    function buildSlabForProposal(prop) {
+      while (slabGroup.children.length > 0) slabGroup.remove(slabGroup.children[0]);
+
+      const yCenter = DIMS.clearHeight + DIMS.slabThickness / 2; // 2.855
+      const h = DIMS.slabThickness;
+
+      // Left part of upper floor (X from -4.06 to -1.59, full Z from 0 to 4.45)
+      addBox(slabGroup, 2.47, h, 4.45, -1.59 - 2.47 / 2, yCenter, 2.225, matSlab);
+
+      // Right zone (X from -1.59 to 0, Z from 0 to 4.45) with either square (1.45x1.45) or circular (D=1.45) opening
+      // Note: X goes from -1.59 to 0 (width 1.59 m), so there is a 0.14 m strip of slab next to the right wall & doors!
+      const slabShape = new THREE.Shape();
+      slabShape.moveTo(-1.59, 0);
+      slabShape.lineTo(0, 0);
+      slabShape.lineTo(0, 4.45);
+      slabShape.lineTo(-1.59, 4.45);
+      slabShape.closePath();
+
+      const holePath = new THREE.Path();
+      if (currentShape === 'square') {
+        holePath.moveTo(STAIR_X_MIN, STAIR_Z_MIN);
+        holePath.lineTo(STAIR_X_MAX, STAIR_Z_MIN);
+        holePath.lineTo(STAIR_X_MAX, STAIR_Z_MAX);
+        holePath.lineTo(STAIR_X_MIN, STAIR_Z_MAX);
+        holePath.closePath();
+      } else {
+        holePath.absarc(STAIR_CENTER.x, STAIR_CENTER.z, STAIR_HALF, 0, Math.PI * 2, false);
+      }
+      slabShape.holes.push(holePath);
+
+      const slabGeo = new THREE.ExtrudeGeometry(slabShape, {
+        depth: h,
+        bevelEnabled: false,
+        curveSegments: 48
+      });
+      // RotateX(+PI/2) maps 2D (x, y) -> 3D (x, 0, y) and extrudes downward in -Y
+      slabGeo.rotateX(Math.PI / 2);
+      const slabMesh = new THREE.Mesh(slabGeo, matSlab);
+      slabMesh.position.set(0, DIMS.floorToFloor, 0);
+      slabMesh.castShadow = true;
+      slabMesh.receiveShadow = true;
+      slabGroup.add(slabMesh);
+    }
+
+    function createSquareTreadGeometry(a0, a1) {
+      const innerR = DIMS.poleRadius;
+      const half = STAIR_HALF;
+      const shape = new THREE.Shape();
+
+      // Inner arc from a0 to a1
+      shape.moveTo(innerR * Math.cos(a0), innerR * Math.sin(a0));
+      shape.absarc(0, 0, innerR, a0, a1, false);
+
+      // Outer points along the square boundary from a1 back to a0
+      const squarePt = (ang) => {
+        const c = Math.cos(ang);
+        const s = Math.sin(ang);
+        const r = half / Math.max(Math.abs(c), Math.abs(s));
+        return [r * c, r * s];
+      };
+
+      const [x1, z1] = squarePt(a1);
+      shape.lineTo(x1, z1);
+
+      // Check if any 45-degree square corner lies strictly between a0 and a1
+      const corners = [];
+      for (let k = -8; k <= 8; k++) {
+        corners.push(Math.PI / 4 + k * (Math.PI / 2));
+      }
+      // Sort corners descending from a1 to a0
+      corners.sort((u, v) => v - u);
+      for (const cAng of corners) {
+        if (cAng > a0 + 0.001 && cAng < a1 - 0.001) {
+          const [cx, cz] = squarePt(cAng);
+          shape.lineTo(cx, cz);
+        }
+      }
+
+      const [x0, z0] = squarePt(a0);
+      shape.lineTo(x0, z0);
+      shape.closePath();
+
+      const geo = new THREE.ExtrudeGeometry(shape, {
+        depth: 0.04,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.004,
+        bevelSegments: 2
+      });
+      // RotateX(+PI/2) maps 2D (x, y) -> 3D (x, 0, z) matching cos(theta), sin(theta)
+      geo.rotateX(Math.PI / 2);
+      return geo;
+    }
+
+    function getStairAngles(prop) {
+      const startAngle = prop === 'A' ? Math.PI : Math.PI * 0.65;
+      const regularSweep = Math.PI * 1.5; // 270 degrees
+      const landingSweep = Math.PI * 0.5; // 90 degrees
+      const direction = prop === 'A' ? 1 : -1;
+      const landStart = startAngle + regularSweep * direction;
+      const landEnd = landStart + landingSweep * direction;
+      return { startAngle, regularSweep, landingSweep, direction, landStart, landEnd };
+    }
+
+    function buildSpiralStaircase(prop) {
+      while (stairGroup.children.length > 0) stairGroup.remove(stairGroup.children[0]);
+      while (landingRailingGroup.children.length > 0) landingRailingGroup.remove(landingRailingGroup.children[0]);
+
+      const N = DIMS.numRisers;
+      const stepH = DIMS.floorToFloor / N; // ~0.19125 m
+
+      // Central Pole
+      const poleGeo = new THREE.CylinderGeometry(DIMS.poleRadius, DIMS.poleRadius, DIMS.floorToFloor + 0.95, 24);
+      const pole = new THREE.Mesh(poleGeo, matPole);
+      pole.position.set(STAIR_CENTER.x, (DIMS.floorToFloor + 0.95) / 2, STAIR_CENTER.z);
+      pole.castShadow = true;
+      pole.receiveShadow = true;
+      stairGroup.add(pole);
+
+      // Angular configuration:
+      // 15 regular treads cover 270 deg (1.5*PI), followed by a 90 deg (0.5*PI) quarter landing at the top!
+      // Proposal A: starts at PI (parallel to room-change line), spirals clockwise
+      // Proposal B: starts at 0.65*PI, spirals counter-clockwise (entry walks in +X toward street door)
+      const { startAngle, regularSweep, landingSweep, direction, landStart, landEnd } = getStairAngles(prop);
+      const regularSteps = N - 1;
+      const dTheta = (regularSweep / regularSteps) * direction;
+
+      const innerR = DIMS.poleRadius;
+      const outerR = STAIR_HALF;
+      const wedgeAngle = Math.abs(dTheta) * 1.12;
+
+      const createRoundSectorGeo = (spanAngle) => {
+        const s = new THREE.Shape();
+        s.moveTo(innerR * Math.cos(-spanAngle / 2), innerR * Math.sin(-spanAngle / 2));
+        s.absarc(0, 0, outerR, -spanAngle / 2, spanAngle / 2, false);
+        s.lineTo(innerR * Math.cos(spanAngle / 2), innerR * Math.sin(spanAngle / 2));
+        s.absarc(0, 0, innerR, spanAngle / 2, -spanAngle / 2, true);
+        const g = new THREE.ExtrudeGeometry(s, {
+          depth: 0.04,
+          bevelEnabled: true,
+          bevelThickness: 0.005,
+          bevelSize: 0.005,
+          bevelSegments: 2
+        });
+        g.rotateX(-Math.PI / 2);
+        return g;
+      };
+
+      const roundTreadGeo = currentShape === 'round' ? createRoundSectorGeo(wedgeAngle) : null;
+      const roundLandingGeo = currentShape === 'round' ? createRoundSectorGeo(landingSweep) : null;
+
+      const railData = []; // { theta, y, pos }
+
+      for (let i = 1; i <= N; i++) {
+        const isLanding = i === N;
+        const y = i * stepH;
+
+        let a0, a1, thetaMid;
+        if (!isLanding) {
+          thetaMid = startAngle + (i - 0.5) * dTheta;
+          a0 = thetaMid - wedgeAngle / 2;
+          a1 = thetaMid + wedgeAngle / 2;
+        } else {
+          // Quarter landing platform spanning 90 deg after step N-1
+          const landStart = startAngle + regularSweep * direction;
+          const landEnd = landStart + landingSweep * direction;
+          a0 = Math.min(landStart, landEnd);
+          a1 = Math.max(landStart, landEnd);
+          thetaMid = (a0 + a1) / 2;
+        }
+
+        let tread;
+        if (currentShape === 'round') {
+          tread = new THREE.Mesh(isLanding ? roundLandingGeo : roundTreadGeo, matTread);
+          tread.position.set(STAIR_CENTER.x, y - 0.04, STAIR_CENTER.z);
+          tread.rotation.y = -thetaMid;
+        } else {
+          const geo = createSquareTreadGeometry(a0, a1);
+          tread = new THREE.Mesh(geo, matTread);
+          tread.position.set(STAIR_CENTER.x, y, STAIR_CENTER.z);
+        }
+        tread.castShadow = true;
+        tread.receiveShadow = true;
+        stairGroup.add(tread);
+
+        // Baluster on outer edge (for regular steps, plus start/end of landing)
+        const rBalAt = (ang) =>
+          currentShape === 'round'
+            ? outerR - 0.04
+            : (outerR - 0.04) / Math.max(Math.abs(Math.cos(ang)), Math.abs(Math.sin(ang)));
+
+        // Omit trailing balusters/rail segments already protected by the upper floor slab:
+        // - Proposal A square: skip last 4 segments (i = 13..16)
+        // - Proposal B square: skip last 5 segments (i = 12..16)
+        // - Proposal B round:  skip last 4 segments (i = 13..16)
+        const skipEndRail =
+          (prop === 'A' && currentShape === 'square' && i >= N - 3) ||
+          (prop === 'B' && currentShape === 'square' && i >= N - 4) ||
+          (prop === 'B' && currentShape === 'round' && i >= N - 3);
+        if (!skipEndRail) {
+          const balAngles = isLanding
+            ? [startAngle + regularSweep * direction]
+            : [thetaMid];
+
+          for (const bAng of balAngles) {
+            const rB = rBalAt(bAng);
+            const bx = STAIR_CENTER.x + rB * Math.cos(bAng);
+            const bz = STAIR_CENTER.z + rB * Math.sin(bAng);
+            const balGeo = currentShape === 'square'
+              ? new THREE.BoxGeometry(0.025, 0.92, 0.025)
+              : new THREE.CylinderGeometry(0.012, 0.012, 0.92, 8);
+            const baluster = new THREE.Mesh(balGeo, matRailing);
+            baluster.position.set(bx, y + 0.46, bz);
+            baluster.castShadow = true;
+            stairGroup.add(baluster);
+
+            railData.push({ theta: bAng, y: y + 0.92, pos: new THREE.Vector3(bx, y + 0.92, bz) });
+          }
+        }
+      }
+
+      if (currentShape === 'round') {
+        const curve = new THREE.CatmullRomCurve3(railData.map((d) => d.pos));
+        const railGeo = new THREE.TubeGeometry(curve, 64, 0.022, 10, false);
+        const railMesh = new THREE.Mesh(railGeo, matRailing);
+        railMesh.castShadow = true;
+        stairGroup.add(railMesh);
+      } else {
+        // Sharp straight handrail segments following the exact square perimeter (no rounded corners)
+        const cornerAngles = [];
+        for (let k = -8; k <= 8; k++) cornerAngles.push(Math.PI / 4 + k * (Math.PI / 2));
+
+        const sqPts = [];
+        for (let idx = 0; idx < railData.length; idx++) {
+          const curr = railData[idx];
+          sqPts.push(curr.pos);
+          if (idx < railData.length - 1) {
+            const next = railData[idx + 1];
+            const lo = Math.min(curr.theta, next.theta);
+            const hi = Math.max(curr.theta, next.theta);
+            const hits = cornerAngles.filter((c) => c > lo + 0.001 && c < hi - 0.001);
+            if (next.theta < curr.theta) hits.sort((a, b) => b - a);
+            else hits.sort((a, b) => a - b);
+
+            for (const cAng of hits) {
+              const t = (cAng - curr.theta) / (next.theta - curr.theta);
+              const cy = curr.y + t * (next.y - curr.y);
+              const rC = (outerR - 0.04) / Math.max(Math.abs(Math.cos(cAng)), Math.abs(Math.sin(cAng)));
+              sqPts.push(new THREE.Vector3(STAIR_CENTER.x + rC * Math.cos(cAng), cy, STAIR_CENTER.z + rC * Math.sin(cAng)));
+            }
+          }
+        }
+
+        for (let i = 0; i < sqPts.length - 1; i++) {
+          const pA = sqPts[i];
+          const pB = sqPts[i + 1];
+          const diff = new THREE.Vector3().subVectors(pB, pA);
+          const segLen = diff.length();
+          if (segLen < 0.005) continue;
+
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, segLen + 0.02), matRailing);
+          bar.position.copy(pA).addScaledVector(diff, 0.5);
+          bar.lookAt(pB);
+          bar.castShadow = true;
+          stairGroup.add(bar);
+        }
+      }
+
+      // Helper to build a straight guardrail between p1 and p2 (same base Y)
+      function addStraightGuardrail(parent, p1, p2, railHeight, isRound, includeStartPost = true) {
+        const dx = p2.x - p1.x;
+        const dz = p2.z - p1.z;
+        const span = Math.hypot(dx, dz);
+        if (span < 0.02) return;
+        const angle = Math.atan2(dz, dx);
+
+        const g = new THREE.Group();
+        g.position.set(p1.x, p1.y, p1.z);
+        g.rotation.y = -angle;
+
+        // Top handrail (pasamanos recto)
+        const topBarGeo = isRound
+          ? new THREE.CylinderGeometry(0.022, 0.022, span + 0.03, 12)
+          : new THREE.BoxGeometry(span + 0.03, 0.038, 0.038);
+        if (isRound) topBarGeo.rotateZ(Math.PI / 2);
+        const topBar = new THREE.Mesh(topBarGeo, matRailing);
+        topBar.position.set(span / 2, railHeight, 0);
+        topBar.castShadow = true;
+        g.add(topBar);
+
+        // Bottom horizontal tie bar (barra inferior)
+        const botBarGeo = isRound
+          ? new THREE.CylinderGeometry(0.012, 0.012, span, 8)
+          : new THREE.BoxGeometry(span, 0.022, 0.022);
+        if (isRound) botBarGeo.rotateZ(Math.PI / 2);
+        const botBar = new THREE.Mesh(botBarGeo, matRailing);
+        botBar.position.set(span / 2, 0.08, 0);
+        botBar.castShadow = true;
+        g.add(botBar);
+
+        // End post(s)
+        const postGeo = isRound
+          ? new THREE.CylinderGeometry(0.018, 0.018, railHeight + 0.01, 10)
+          : new THREE.BoxGeometry(0.036, railHeight + 0.01, 0.036);
+        if (includeStartPost) {
+          const startPost = new THREE.Mesh(postGeo, matRailing);
+          startPost.position.set(0, railHeight / 2, 0);
+          startPost.castShadow = true;
+          g.add(startPost);
+        }
+        const endPost = new THREE.Mesh(postGeo, matRailing);
+        endPost.position.set(span, railHeight / 2, 0);
+        endPost.castShadow = true;
+        g.add(endPost);
+
+        // Intermediate vertical balusters (spacing <= 0.11 m for safety)
+        const numPanels = Math.max(2, Math.ceil(span / 0.11));
+        const innerBalGeo = isRound
+          ? new THREE.CylinderGeometry(0.01, 0.01, railHeight - 0.08, 8)
+          : new THREE.BoxGeometry(0.018, railHeight - 0.08, 0.018);
+        for (let k = 1; k < numPanels; k++) {
+          const xPos = (k / numPanels) * span;
+          const b = new THREE.Mesh(innerBalGeo, matRailing);
+          b.position.set(xPos, 0.08 + (railHeight - 0.08) / 2, 0);
+          b.castShadow = true;
+          g.add(b);
+        }
+
+        parent.add(g);
+      }
+
+      const isRound = currentShape === 'round';
+      const railHeight = 0.92;
+      const holeRailZ = STAIR_Z_MIN - 0.03;
+      const doorRailZ = STAIR_Z_MAX + 0.03;
+
+      // 1) Straight landing balustrade (balaustrada de desembarco)
+      // - Proposal A: extends cleanly to STAIR_X_MIN (-1.59) to meet the 90° connecting rail.
+      // - Proposal B: extends cleanly to the door-side exterior rail line (Z = doorRailZ).
+      const rEnd =
+        prop === 'A'
+          ? outerR
+          : (doorRailZ - STAIR_CENTER.z) / Math.sin(landEnd);
+      const landEndX = STAIR_CENTER.x + rEnd * Math.cos(landEnd);
+      const landEndZ = STAIR_CENTER.z + rEnd * Math.sin(landEnd);
+      addStraightGuardrail(
+        landingRailingGroup,
+        new THREE.Vector3(
+          STAIR_CENTER.x + innerR * Math.cos(landEnd),
+          DIMS.floorToFloor,
+          STAIR_CENTER.z + innerR * Math.sin(landEnd)
+        ),
+        new THREE.Vector3(landEndX, DIMS.floorToFloor, landEndZ),
+        railHeight,
+        isRound,
+        false
+      );
+
+      // 2) Straight exterior guardrail along the "1.45 m (Hueco)" edge (Z = STAIR_Z_MIN) in ALL 4 configurations
+      // Prevents accidental falls from the upper floor into the stairwell opening.
+      addStraightGuardrail(
+        landingRailingGroup,
+        new THREE.Vector3(STAIR_X_MIN, DIMS.floorToFloor, holeRailZ),
+        new THREE.Vector3(STAIR_X_MAX, DIMS.floorToFloor, holeRailZ),
+        railHeight,
+        isRound,
+        true
+      );
+
+      // 3) Connect exterior guardrail with the landing balustrade:
+      // - Proposal A (round & square): 90° connecting guardrail along X = STAIR_X_MIN
+      //   from the exterior "1.45 m" corner (holeRailZ) to the landing balustrade (landEndZ).
+      // - Proposal B (round & square): extend the door-side exterior guardrail from the wall (X = 0)
+      //   all the way to the landing balustrade meeting point (landEndX, doorRailZ).
+      if (prop === 'A') {
+        addStraightGuardrail(
+          landingRailingGroup,
+          new THREE.Vector3(STAIR_X_MIN, DIMS.floorToFloor, holeRailZ),
+          new THREE.Vector3(STAIR_X_MIN, DIMS.floorToFloor, landEndZ),
+          railHeight,
+          isRound,
+          false
+        );
+      } else {
+        addStraightGuardrail(
+          landingRailingGroup,
+          new THREE.Vector3(landEndX, DIMS.floorToFloor, doorRailZ),
+          new THREE.Vector3(0, DIMS.floorToFloor, doorRailZ),
+          railHeight,
+          isRound,
+          false
+        );
+      }
+    }
+
+    // =========================================================
+    // 5. HUMAN SCALE REFERENCE (1.75 m)
+    // =========================================================
+    function buildHumanFigure() {
+      while (humanGroup.children.length > 0) humanGroup.remove(humanGroup.children[0]);
+      const matHuman = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.5, transparent: true, opacity: 0.85 });
+
+      // Legs
+      addBox(humanGroup, 0.14, 0.85, 0.14, -0.09, 0.425, 0, matHuman);
+      addBox(humanGroup, 0.14, 0.85, 0.14, 0.09, 0.425, 0, matHuman);
+      // Torso
+      addBox(humanGroup, 0.36, 0.62, 0.22, 0, 1.16, 0, matHuman);
+      // Head (top at 1.75 m)
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), matHuman);
+      head.position.set(0, 1.62, 0);
+      humanGroup.add(head);
+    }
+
+    function positionHuman(prop) {
+      if (prop === 'A') {
+        // Standing comfortably next to the staircase on ground floor
+        humanGroup.position.set(-1.95, 0, 2.6);
+      } else {
+        // Standing at the entry of Proposal B facing the access (+X direction toward the door)
+        humanGroup.position.set(-1.65, 0, 3.35);
+      }
+    }
+
+    // =========================================================
+    // 6. 3D DIMENSION LINES & FLOATING LABELS
+    // =========================================================
+    const labelItems = [];
+    const labelsLayer = document.getElementById('labels-layer');
+
+    function addDimension(p1, p2, text, colorHex = 0xfbbf24, isWarn = false) {
+      const matLine = new THREE.LineBasicMaterial({ color: colorHex });
+      const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+      const line = new THREE.Line(geo, matLine);
+      dimsGroup.add(line);
+
+      // End ticks
+      const tickGeo = new THREE.SphereGeometry(0.03, 8, 8);
+      const tickMat = new THREE.MeshBasicMaterial({ color: colorHex });
+      const t1 = new THREE.Mesh(tickGeo, tickMat);
+      t1.position.copy(p1);
+      const t2 = new THREE.Mesh(tickGeo, tickMat);
+      t2.position.copy(p2);
+      dimsGroup.add(t1, t2);
+
+      const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5);
+      const el = document.createElement('div');
+      el.className = 'label-3d' + (isWarn ? ' warn' : '');
+      el.textContent = text;
+      labelsLayer.appendChild(el);
+
+      labelItems.push({ pos: mid, el });
+    }
+
+    function buildDimensions(prop) {
+      while (dimsGroup.children.length > 0) dimsGroup.remove(dimsGroup.children[0]);
+      labelsLayer.innerHTML = '';
+      labelItems.length = 0;
+
+      // Heights on right wall
+      addDimension(new THREE.Vector3(0.35, 0, 1.0), new THREE.Vector3(0.35, 3.06, 1.0), '3.06 m (Total)');
+      addDimension(new THREE.Vector3(0.35, 0, 2.2), new THREE.Vector3(0.35, 2.65, 2.2), '2.65 m (Libre)');
+      addDimension(new THREE.Vector3(0.35, 2.65, 3.0), new THREE.Vector3(0.35, 3.06, 3.0), '0.40 m (Forjado)');
+
+      // Upper floor 2.47 m
+      addDimension(
+        new THREE.Vector3(UPPER_LEFT_WALL_X, 3.25, 2.5),
+        new THREE.Vector3(RAILING_X, 3.25, 2.5),
+        '2.47 m'
+      );
+
+      // Ground floor distances
+      addDimension(
+        new THREE.Vector3(STAIR_CENTER.x, 0.08, 0),
+        new THREE.Vector3(STAIR_CENTER.x, 0.08, STAIR_Z_MIN),
+        '1.95 m',
+        0x38bdf8
+      );
+      addDimension(
+        new THREE.Vector3(-2.57, 0.08, STAIR_CENTER.z),
+        new THREE.Vector3(RAILING_X, 0.08, STAIR_CENTER.z),
+        '0.98 m',
+        0x38bdf8
+      );
+      addDimension(
+        new THREE.Vector3(STAIR_CENTER.x, 0.08, STAIR_Z_MAX),
+        new THREE.Vector3(STAIR_CENTER.x, 0.08, 4.45),
+        '1.20 m',
+        0x38bdf8
+      );
+      addDimension(
+        new THREE.Vector3(STAIR_X_MIN, 3.12, STAIR_Z_MIN - 0.12),
+        new THREE.Vector3(STAIR_X_MAX, 3.12, STAIR_Z_MIN - 0.12),
+        '1.45 m (Hueco)',
+        0x34d399
+      );
+
+      // Straight landing balustrade label
+      const { landEnd } = getStairAngles(prop);
+      const rLabelEnd =
+        currentShape === 'round'
+          ? STAIR_HALF - 0.04
+          : (STAIR_HALF - 0.04) / Math.max(Math.abs(Math.cos(landEnd)), Math.abs(Math.sin(landEnd)));
+      addDimension(
+        new THREE.Vector3(
+          STAIR_CENTER.x + DIMS.poleRadius * Math.cos(landEnd),
+          DIMS.floorToFloor + 1.02,
+          STAIR_CENTER.z + DIMS.poleRadius * Math.sin(landEnd)
+        ),
+        new THREE.Vector3(
+          STAIR_CENTER.x + rLabelEnd * Math.cos(landEnd),
+          DIMS.floorToFloor + 1.02,
+          STAIR_CENTER.z + rLabelEnd * Math.sin(landEnd)
+        ),
+        'Balaustrada desembarco',
+        0xf59e0b
+      );
+
+      // (No headroom clash in Proposal B now that the stairwell opening matches Proposal A)
+    }
+
+    function updateLabelsProjection() {
+      const showDims = document.getElementById('chk-dims').checked;
+      labelsLayer.style.display = showDims ? 'block' : 'none';
+      if (!showDims) return;
+
+      for (const item of labelItems) {
+        const projected = item.pos.clone().project(camera);
+        if (projected.z > 1) {
+          item.el.style.display = 'none';
+          continue;
+        }
+        const x = (projected.x * 0.5 + 0.5) * window.innerWidth;
+        const y = (-projected.y * 0.5 + 0.5) * window.innerHeight;
+        item.el.style.display = 'block';
+        item.el.style.left = `${x}px`;
+        item.el.style.top = `${y}px`;
+      }
+    }
+
+    // =========================================================
+    // 7. UI ACTIONS & STATE
+    // =========================================================
+    window.setStairShape = function (shape) {
+      currentShape = shape;
+      document.getElementById('btn-shape-round').classList.toggle('active', shape === 'round');
+      document.getElementById('btn-shape-square').classList.toggle('active', shape === 'square');
+      setProposal(currentProposal);
+    };
+
+    window.setProposal = function (prop) {
+      currentProposal = prop;
+      document.getElementById('btn-prop-a').classList.toggle('active', prop === 'A');
+      document.getElementById('btn-prop-b').classList.toggle('active', prop === 'B');
+
+      buildSlabForProposal(prop);
+      buildSpiralStaircase(prop);
+      positionHuman(prop);
+      buildDimensions(prop);
+
+      const shapeLabel = currentShape === 'square' ? 'espiral cuadrada (1,45 × 1,45 m)' : 'espiral redonda (Ø 1,45 m)';
+      const info = document.getElementById('proposal-info');
+      if (prop === 'A') {
+        info.innerHTML = `
+          <span class="info-badge badge-ok">Propuesta A — ${shapeLabel}</span>
+          <p class="info-text">
+            Inicio paralelo al cambio de habitación y subida horaria dentro del hueco de 1,45 m.
+            Incluye meseta cuadrada completa (en versión cuadrada), balaustrada de desembarco y barandilla recta exterior en el lado de 1,45 m.
+          </p>
+        `;
+      } else {
+        info.innerHTML = `
+          <span class="info-badge badge-ok">Propuesta B — ${shapeLabel}</span>
+          <p class="info-text">
+            Giro inverso con acceso orientado hacia la puerta de salida a la calle.
+            Incluye balaustrada de desembarco y barandilla recta exterior de protección en el lado de 1,45 m.
+          </p>
+        `;
+      }
+    };
+
+    window.setCamera = function (preset, btnEl) {
+      document.querySelectorAll('.camera-grid .btn').forEach(b => b.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      switch (preset) {
+        case 'iso':
+          camera.position.set(-5.8, 4.8, 7.6);
+          controls.target.set(-1.3, 1.8, 2.6);
+          break;
+        case 'section':
+          camera.position.set(-1.8, 2.3, 10.5);
+          controls.target.set(-1.8, 2.3, 2.5);
+          break;
+        case 'planLow':
+          camera.position.set(-1.5, 9.5, 3.0);
+          controls.target.set(-1.5, 0.2, 3.0);
+          break;
+        case 'planHigh':
+          camera.position.set(-2.0, 9.5, 2.5);
+          controls.target.set(-2.0, 3.1, 2.5);
+          break;
+        case 'headroom':
+          camera.position.set(-3.2, 2.0, 4.8);
+          controls.target.set(STAIR_CENTER.x, 1.85, STAIR_CENTER.z + 0.2);
+          break;
+      }
+      controls.update();
+    };
+
+    window.updateVisibility = function () {
+      const xray = document.getElementById('chk-xray').checked;
+      const showRoof = document.getElementById('chk-roof').checked;
+      const showDims = document.getElementById('chk-dims').checked;
+      const showHuman = document.getElementById('chk-human').checked;
+      const showLandingRail = document.getElementById('chk-landing-rail').checked;
+
+      wallsGroup.traverse(obj => {
+        if (obj.isMesh && obj.material !== matGlass) {
+          if (obj.userData.isWardrobe) {
+            obj.material = xray ? matWardrobeXray : matWardrobeOpaque;
+          } else {
+            obj.material = xray ? matWallXray : matWallOpaque;
+          }
+        }
+      });
+
+      roofGroup.visible = showRoof;
+      dimsGroup.visible = showDims;
+      humanGroup.visible = showHuman;
+      landingRailingGroup.visible = showLandingRail;
+    };
+
+    window.updateStairStyle = function () {
+      const val = document.getElementById('sel-style').value;
+      if (val === 'iron-oak') {
+        matPole.color.setHex(0x1e293b);
+        matRailing.color.setHex(0x1e293b);
+        matTread.color.setHex(0xb47b48);
+      } else if (val === 'white-oak') {
+        matPole.color.setHex(0xf1f5f9);
+        matRailing.color.setHex(0xf1f5f9);
+        matTread.color.setHex(0xd6a87c);
+      } else {
+        matPole.color.setHex(0x64748b);
+        matRailing.color.setHex(0x64748b);
+        matTread.color.setHex(0x5c3a21);
+      }
+    };
+
+    // =========================================================
+    // 8. INIT & RENDER LOOP
+    // =========================================================
+    buildArchitecture();
+    buildHumanFigure();
+    setProposal('A');
+    updateVisibility();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+      updateLabelsProjection();
+    }
+    animate();
+  </script>
+</body>
+</html>
