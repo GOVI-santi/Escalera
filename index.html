@@ -321,6 +321,14 @@
           <span>Balaustrada desembarco</span>
           <input type="checkbox" id="chk-landing-rail" checked onchange="updateVisibility()" />
         </label>
+        <label class="toggle-item">
+          <span>Sofá planta alta</span>
+          <input type="checkbox" id="chk-sofa" checked onchange="updateVisibility()" />
+        </label>
+        <label class="toggle-item">
+          <span>Armarios</span>
+          <input type="checkbox" id="chk-wardrobes" checked onchange="updateVisibility()" />
+        </label>
       </div>
     </div>
 
@@ -452,10 +460,12 @@
     const landingRailingGroup = new THREE.Group();
     const dimsGroup = new THREE.Group();
     const humanGroup = new THREE.Group();
+    const sofaGroup = new THREE.Group();
+    const wardrobesGroup = new THREE.Group();
 
     scene.add(structureGroup);
     structureGroup.add(wallsGroup, roofGroup, slabGroup);
-    scene.add(stairGroup, landingRailingGroup, dimsGroup, humanGroup);
+    scene.add(stairGroup, landingRailingGroup, dimsGroup, humanGroup, sofaGroup, wardrobesGroup);
 
     // Materials
     const matFloorLow = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 });
@@ -469,12 +479,12 @@
       opacity: 0.22,
       depthWrite: false
     });
-    const matWardrobeOpaque = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.7 });
+    const matWardrobeOpaque = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.7 });
     const matWardrobeXray = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8,
+      color: 0x7c4a2d,
       roughness: 0.7,
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.45,
       depthWrite: false
     });
     const matRoof = new THREE.MeshStandardMaterial({
@@ -519,9 +529,15 @@
       addBox(structureGroup, 4.93, 0.1, 4.4, -5.035, -0.05, 4.4, matFloorLow, false, true);
 
       // Built-in wardrobe (2.50 m tall) aligned with the room opening (Z = 4.65 to 5.27)
-      // Placed in wallsGroup so it toggles transparency with the walls
-      const wardrobeMesh = addBox(wallsGroup, 2.13, 2.50, 0.62, -1.065, 1.25, 4.96, matWardrobeXray, false, false);
+      // Placed in its own wardrobesGroup layer (brown)
+      const wardrobeMesh = addBox(wardrobesGroup, 2.13, 2.50, 0.62, -1.065, 1.25, 4.96, matWardrobeOpaque, true, true);
       wardrobeMesh.userData.isWardrobe = true;
+
+      // Second built-in wardrobe on ground floor (0.68 m deep x 1.40 m wide x 2.50 m tall)
+      // along the 1.95 m direction, separated 0.48 m from the Z = 0 window wall (Z = 0.48 to 1.88),
+      // flush against the exterior right wall (X = 0)
+      const wardrobe195 = addBox(wardrobesGroup, 0.68, 2.50, 1.40, -0.34, 1.25, 1.18, matWardrobeOpaque, true, true);
+      wardrobe195.userData.isWardrobe = true;
 
       // Exterior Right Wall (X = 0 to +0.20, full height up to roof)
       // Includes street exit doors on BOTH floors near the 1.20 m zone (Z = 3.35 to 4.25)
@@ -1019,6 +1035,94 @@
       humanGroup.add(head);
     }
 
+    // =========================================================
+    // 5b. UPPER FLOOR SOFA (between railing & left/top walls)
+    // =========================================================
+    function buildUpperFloorSofa() {
+      while (sofaGroup.children.length > 0) sofaGroup.remove(sofaGroup.children[0]);
+
+      const matFabric = new THREE.MeshStandardMaterial({ color: 0xc8bfb0, roughness: 0.88 });
+      const matCushion = new THREE.MeshStandardMaterial({ color: 0xd6cec0, roughness: 0.9 });
+      const matWood = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.6 });
+      const matPillowA = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.85 });
+      const matPillowB = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.85 });
+
+      const sofaW = 1.76; // Fits snugly between top wall (Z = 0) and "1.45 m (Hueco)" guardrail (Z = 1.92)
+      const sofaD = 0.88;
+      const legH = 0.10;
+      const baseH = 0.14;
+      const seatH = 0.18;
+      const armW = 0.16;
+      const armH = 0.46; // from base top (0.10+0.14=0.24) up to 0.70
+      const backD = 0.18;
+      const backH = 0.56; // total height = 0.10 + 0.14 + 0.56 = 0.80 m
+
+      // Local coordinates: centered in X, back at -sofaD/2, bottom of legs at Y = 0
+      // 4 short wooden legs
+      const legGeo = new THREE.CylinderGeometry(0.025, 0.018, legH, 10);
+      [
+        [-sofaW / 2 + 0.10, -sofaD / 2 + 0.10],
+        [ sofaW / 2 - 0.10, -sofaD / 2 + 0.10],
+        [-sofaW / 2 + 0.10,  sofaD / 2 - 0.10],
+        [ sofaW / 2 - 0.10,  sofaD / 2 - 0.10]
+      ].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(legGeo, matWood);
+        leg.position.set(lx, legH / 2, lz);
+        leg.castShadow = true;
+        leg.receiveShadow = true;
+        sofaGroup.add(leg);
+      });
+
+      // Base frame (plinth)
+      addBox(sofaGroup, sofaW, baseH, sofaD, 0, legH + baseH / 2, 0, matWood);
+
+      // Left & right armrests
+      addBox(sofaGroup, armW, armH, sofaD, -sofaW / 2 + armW / 2, legH + baseH + armH / 2, 0, matFabric);
+      addBox(sofaGroup, armW, armH, sofaD,  sofaW / 2 - armW / 2, legH + baseH + armH / 2, 0, matFabric);
+
+      // Backrest frame
+      addBox(sofaGroup, sofaW - armW * 2, backH, backD, 0, legH + baseH + backH / 2, -sofaD / 2 + backD / 2, matFabric);
+
+      // 3 seat cushions + 3 slightly reclined back cushions
+      const innerW = sofaW - armW * 2;
+      const gap = 0.02;
+      const cushW = (innerW - gap * 4) / 3;
+      const seatD = sofaD - backD - 0.02;
+      const seatY = legH + baseH + seatH / 2;
+      const seatZ = backD / 2 + 0.01;
+
+      for (let i = 0; i < 3; i++) {
+        const cx = -innerW / 2 + gap + cushW / 2 + i * (cushW + gap);
+        addBox(sofaGroup, cushW, seatH, seatD, cx, seatY, seatZ, matCushion);
+
+        const backCush = new THREE.Mesh(new THREE.BoxGeometry(cushW, 0.38, 0.14), matCushion);
+        backCush.position.set(cx, legH + baseH + seatH + 0.18, -sofaD / 2 + backD + 0.06);
+        backCush.rotation.x = -0.18;
+        backCush.castShadow = true;
+        backCush.receiveShadow = true;
+        sofaGroup.add(backCush);
+      }
+
+      // Accent throw pillows
+      const pillowL = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.10), matPillowA);
+      pillowL.position.set(-innerW / 2 + 0.20, legH + baseH + seatH + 0.14, -sofaD / 2 + backD + 0.16);
+      pillowL.rotation.set(-0.22, 0.28, 0.08);
+      pillowL.castShadow = true;
+      sofaGroup.add(pillowL);
+
+      const pillowR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.28, 0.10), matPillowB);
+      pillowR.position.set(innerW / 2 - 0.20, legH + baseH + seatH + 0.13, -sofaD / 2 + backD + 0.16);
+      pillowR.rotation.set(-0.20, -0.32, -0.06);
+      pillowR.castShadow = true;
+      sofaGroup.add(pillowR);
+
+      // Position on upper floor (Y = 3.06) between the "1.45 m (Hueco)" guardrail (Z = 1.92)
+      // and the adjacent exterior right wall (X = 0), backed against X = 0 and facing -X:
+      // wall behind (+X), top wall to the right (-Z), staircase & guardrail to the left (+Z).
+      sofaGroup.rotation.y = -Math.PI / 2;
+      sofaGroup.position.set(-0.46, DIMS.floorToFloor, 0.96);
+    }
+
     function positionHuman(prop) {
       if (prop === 'A') {
         // Standing comfortably next to the staircase on ground floor
@@ -1221,14 +1325,18 @@
       const showDims = document.getElementById('chk-dims').checked;
       const showHuman = document.getElementById('chk-human').checked;
       const showLandingRail = document.getElementById('chk-landing-rail').checked;
+      const showSofa = document.getElementById('chk-sofa').checked;
+      const showWardrobes = document.getElementById('chk-wardrobes').checked;
 
       wallsGroup.traverse(obj => {
         if (obj.isMesh && obj.material !== matGlass) {
-          if (obj.userData.isWardrobe) {
-            obj.material = xray ? matWardrobeXray : matWardrobeOpaque;
-          } else {
-            obj.material = xray ? matWallXray : matWallOpaque;
-          }
+          obj.material = xray ? matWallXray : matWallOpaque;
+        }
+      });
+
+      wardrobesGroup.traverse(obj => {
+        if (obj.isMesh) {
+          obj.material = xray ? matWardrobeXray : matWardrobeOpaque;
         }
       });
 
@@ -1236,6 +1344,8 @@
       dimsGroup.visible = showDims;
       humanGroup.visible = showHuman;
       landingRailingGroup.visible = showLandingRail;
+      sofaGroup.visible = showSofa;
+      wardrobesGroup.visible = showWardrobes;
     };
 
     window.updateStairStyle = function () {
@@ -1260,6 +1370,7 @@
     // =========================================================
     buildArchitecture();
     buildHumanFigure();
+    buildUpperFloorSofa();
     setProposal('A');
     updateVisibility();
 
